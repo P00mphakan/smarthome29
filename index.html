@@ -774,6 +774,12 @@
       0%, 100% { opacity: 1; transform: scale(1); }
       50% { opacity: 0.3; transform: scale(0.8); }
     }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    .spin-icon {
+      animation: spin 1s linear infinite;
+    }
     .cam-badge.snapshot {
       background: rgba(14, 165, 233, 0.15);
       border-color: rgba(14, 165, 233, 0.35);
@@ -2999,6 +3005,43 @@
 
             <div id="cctvTestPreviewBox" style="display: none; margin-top: 10px; border-radius: 12px; overflow: hidden; border: 1px solid rgba(255,255,255,0.15); max-height: 240px; background: #000; text-align: center;">
               <img id="cctvTestImg" src="" style="max-width: 100%; max-height: 240px; object-fit: contain;">
+            </div>
+          </div>
+
+          <!-- 3.2 Auto-Deploy to Vercel via GitHub API -->
+          <div class="owner-card-box" style="margin-top: 14px; background: linear-gradient(135deg, rgba(14, 165, 233, 0.08) 0%, rgba(2, 132, 199, 0.04) 100%); border: 1px solid rgba(56, 189, 248, 0.28); border-radius: 12px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <span style="font-size: 1.15rem;">🚀</span>
+                <strong style="color: #38bdf8; font-size: 0.95rem;">บันทึก URL กล้องถาวรลง Vercel (Auto Deploy)</strong>
+              </div>
+              <span style="font-size: 0.72rem; padding: 3px 9px; border-radius: 99px; background: rgba(56, 189, 248, 0.15); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.35); font-weight: 600;">
+                🔒 5-Layer Security Protected
+              </span>
+            </div>
+
+            <p style="font-size: 0.76rem; color: var(--text-muted); margin: 8px 0 12px 0; line-height: 1.55;">
+              เมื่อ URL Cloudflare Tunnel เปลี่ยนใหม่ ให้กดปุ่มนี้เพื่อ Commit ซอร์สโค้ดเข้า GitHub และสั่ง Vercel ทำการ Re-deploy อัตโนมัติ (<span style="color: #6ee7b7;">~20 วินาที</span>) โดยไม่ต้องเปิดคอมพิวเตอร์ ทุกอุปกรณ์ที่เข้าเว็บจะได้รับ URL ใหม่นี้ถาวร
+            </p>
+
+            <div style="margin-bottom: 12px;">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                <label style="font-size: 0.76rem; color: #94a3b8;">GitHub Personal Access Token (PAT):</label>
+                <button type="button" onclick="toggleGithubTokenVisibility()" style="background: none; border: none; color: #38bdf8; font-size: 0.74rem; cursor: pointer; text-decoration: underline;">
+                  แสดง/ซ่อนโทเค็น
+                </button>
+              </div>
+              <input type="password" class="owner-field-input" id="cfgGithubToken" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx (หรือตั้งค่าใน Vercel Env)" style="font-size: 0.82rem; font-family: monospace;">
+              <div style="font-size: 0.7rem; color: var(--text-dim); margin-top: 4px; line-height: 1.4;">
+                * บันทึกเก็บเฉพาะในบราวเซอร์เครื่องนี้ (localStorage) หรือตั้งตัวแปร <code>GITHUB_TOKEN</code> ใน Vercel Environment Variables ก็ได้
+              </div>
+            </div>
+
+            <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+              <button type="button" class="owner-btn" id="btnDeployCctvToVercel" onclick="deployCctvTunnelToVercel()" style="background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%); color: #fff; font-weight: 600; border: none; padding: 9px 18px; border-radius: 8px; display: inline-flex; align-items: center; gap: 7px; cursor: pointer; box-shadow: 0 4px 14px rgba(2, 132, 199, 0.35);">
+                <i data-lucide="cloud-lightning" style="width:16px;"></i> 🚀 บันทึกถาวรลง Vercel (Auto Deploy)
+              </button>
+              <div id="deployCctvStatusMsg" style="font-size: 0.78rem; font-weight: 500;"></div>
             </div>
           </div>
         </div>
@@ -5662,6 +5705,7 @@
       // 2. Populate CCTV Tab
       const cctvUrlInput = document.getElementById('cfgCctvOutdoorUrl');
       const cctvIntervalSelect = document.getElementById('cfgCctvInterval');
+      const ghTokenInput = document.getElementById('cfgGithubToken');
       const currentTunnel = ownerConfig.cctv?.tunnel_url || ownerConfig.cctv?.outdoor_url || DEFAULT_CCTV_TUNNEL_URL;
       if (cctvUrlInput) {
         cctvUrlInput.value = currentTunnel;
@@ -5669,6 +5713,7 @@
       }
       updateCctvUrlLabels(currentTunnel);
       if (cctvIntervalSelect) cctvIntervalSelect.value = String(ownerConfig.cctv?.refresh_interval || 60);
+      if (ghTokenInput) ghTokenInput.value = localStorage.getItem('owner_github_token') || '';
       checkCctvTunnelStatus(false);
 
       // 3. Populate Security Tab
@@ -5811,6 +5856,10 @@
         localStorage.setItem('tapo_stream_server', streamServerUrl);
       }
       if (cctvIntInp) ownerConfig.cctv.refresh_interval = parseInt(cctvIntInp.value, 10);
+      const ghTokenInp = document.getElementById('cfgGithubToken');
+      if (ghTokenInp && ghTokenInp.value.trim()) {
+        localStorage.setItem('owner_github_token', ghTokenInp.value.trim());
+      }
 
       // 3. Security
       const pinToggle = document.getElementById('ownerPinToggle');
@@ -5975,6 +6024,134 @@
       img.onerror = () => {
         alert('ไม่สามารถโหลดภาพจาก ' + eps.outdoor_url + ' ได้ กรุณาตรวจสอบว่า Cloudflare Tunnel เปิดอยู่');
       };
+    }
+
+    function toggleGithubTokenVisibility() {
+      const inp = document.getElementById('cfgGithubToken');
+      if (inp) {
+        inp.type = inp.type === 'password' ? 'text' : 'password';
+      }
+    }
+
+    async function deployCctvTunnelToVercel() {
+      const urlInp = document.getElementById('cfgCctvOutdoorUrl');
+      const tokenInp = document.getElementById('cfgGithubToken');
+      const statusEl = document.getElementById('deployCctvStatusMsg');
+      const btn = document.getElementById('btnDeployCctvToVercel');
+
+      const rawUrl = urlInp ? urlInp.value.trim() : '';
+      if (!rawUrl) {
+        alert('กรุณากรอก Cloudflare Tunnel URL ให้ถูกต้องก่อน');
+        return;
+      }
+
+      const eps = resolveCctvEndpoints(rawUrl);
+      const targetUrl = eps.tunnel_url;
+
+      // Validate URL format
+      if (!/^https:\/\/[a-zA-Z0-9]([a-zA-Z0-9\-]{0,61}[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9\-]{0,61}[a-zA-Z0-9])?)*(:\d{1,5})?$/.test(targetUrl)) {
+        alert('URL ไม่ถูกต้อง ต้องเป็นรูปแบบ HTTPS เท่านั้น เช่น https://xxxx.trycloudflare.com');
+        return;
+      }
+
+      // Check passcode
+      let passcode = (ownerConfig && ownerConfig.pin_code) ? ownerConfig.pin_code : '515395';
+
+      // Read token
+      let token = tokenInp ? tokenInp.value.trim() : '';
+      if (!token) {
+        token = localStorage.getItem('owner_github_token') || '';
+      }
+
+      if (token) {
+        localStorage.setItem('owner_github_token', token);
+      }
+
+      // Confirm with user
+      const confirmed = confirm(
+        `🚀 ยืนยันการบันทึก URL ถาวรลง Vercel?\n\n` +
+        `URL ใหม่: ${targetUrl}\n` +
+        `ระบบจะทำการ Commit เข้า GitHub (main) และกระตุ้นให้ Vercel Deploy อัตโนมัติใน ~20-30 วินาที`
+      );
+      if (!confirmed) return;
+
+      if (btn) btn.disabled = true;
+      if (statusEl) {
+        statusEl.style.color = '#38bdf8';
+        statusEl.innerHTML = '<span style="display:inline-flex; align-items:center; gap:5px;"><i data-lucide="loader" class="spin-icon" style="width:14px;"></i> กำลังส่งข้อมูลไปยัง Vercel & GitHub...</span>';
+        if (window.lucide) lucide.createIcons();
+      }
+
+      try {
+        const payload = {
+          action: 'deploy_config',
+          cctv_tunnel_url: targetUrl,
+          passcode: passcode,
+          github_token: token || undefined
+        };
+
+        const res = await fetch('/api/deploy_config', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${passcode}`
+          },
+          body: JSON.stringify(payload)
+        });
+
+        const data = await res.json().catch(() => ({ success: false, error: 'เกิดข้อผิดพลาดในการอ่านผลลัพธ์จากเซิร์ฟเวอร์' }));
+
+        if (res.ok && data.success) {
+          // If already up to date
+          if (data.already_up_to_date) {
+            if (statusEl) {
+              statusEl.style.color = '#fbbf24';
+              statusEl.textContent = 'ℹ️ ' + (data.message || 'URL นี้เป็นค่าถาวรบน Vercel อยู่แล้ว');
+            }
+            showToast('ℹ️ URL นี้เป็นค่าถาวรบน Vercel อยู่แล้ว');
+          } else {
+            // Updated successfully!
+            if (statusEl) {
+              statusEl.style.color = '#34d399';
+              statusEl.innerHTML = `✓ บันทึกสำเร็จ! Commit: <code>${(data.commit_sha || '').substring(0,7)}</code> (Vercel กำลัง Deploy ~20 วินาที)`;
+            }
+            showToast('🚀 บันทึกถาวรสำเร็จ! Vercel กำลัง Deploy อัตโนมัติ');
+
+            // Apply locally too
+            ownerConfig.cctv.tunnel_url = targetUrl;
+            ownerConfig.cctv.status_url = `${targetUrl}/status`;
+            ownerConfig.cctv.outdoor_url = `${targetUrl}/snapshot/outdoor`;
+            ownerConfig.cctv.video_url = `${targetUrl}/video/outdoor`;
+            streamServerUrl = targetUrl;
+            localStorage.setItem('tapo_stream_server', streamServerUrl);
+            saveOwnerConfigToStorage();
+            updateCameraSnapshot('outdoor');
+            checkCctvTunnelStatus(false);
+          }
+        } else {
+          // Handle error
+          const errMsg = data.error || `ข้อผิดพลาด (HTTP ${res.status})`;
+          if (statusEl) {
+            statusEl.style.color = '#f87171';
+            statusEl.textContent = `❌ ${errMsg}`;
+          }
+          if (data.needs_token) {
+            alert('⚠️ ต้องการ GitHub Personal Access Token (PAT)\n\nกรุณาสร้าง Fine-grained หรือ Classic PAT บน GitHub ที่มีสิทธิ์ repo หรือ contents:write แล้ววางลงในช่อง GitHub Token ในหน้านี้');
+            if (tokenInp) tokenInp.focus();
+          } else {
+            alert(`❌ เกิดข้อผิดพลาด: ${errMsg}`);
+          }
+        }
+      } catch (err) {
+        if (statusEl) {
+          statusEl.style.color = '#f87171';
+          statusEl.textContent = `❌ เครือข่ายผิดพลาด: ${err.message}`;
+        }
+        alert(`❌ ไม่สามารถเชื่อมต่อ API ได้: ${err.message}`);
+      } finally {
+        if (btn) btn.disabled = false;
+        if (window.lucide) lucide.createIcons();
+      }
     }
 
     // --- Export / Import JSON Config ---

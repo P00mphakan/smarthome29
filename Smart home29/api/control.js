@@ -16,7 +16,7 @@ module.exports = async (req, res) => {
   res.setHeader('Access-Control-Allow-Methods', 'GET,OPTIONS,PATCH,DELETE,POST,PUT');
   res.setHeader(
     'Access-Control-Allow-Headers',
-    'X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version'
+    'X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version, Authorization'
   );
 
   if (req.method === 'OPTIONS') {
@@ -49,6 +49,12 @@ module.exports = async (req, res) => {
       const mt5Url = input.mt5_url || (req.query && req.query.mt5_url) || '';
       const marketData = await getRealtimeMarketPrices(mt5Url);
       return res.status(200).json(marketData);
+    }
+
+    // 0.3 Secure Auto-Deploy to GitHub / Vercel
+    if (action === 'deploy_config') {
+      const deployHandler = require('./deploy_config');
+      return await deployHandler(req, res);
     }
 
     // 1. Get Status (Sync all devices)
