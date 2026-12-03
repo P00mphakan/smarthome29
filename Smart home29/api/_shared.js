@@ -4,7 +4,10 @@ const CLIENT_ID = process.env.TUYA_CLIENT_ID || 'rxg3fghwhgpruxrxyhpx';
 const CLIENT_SECRET = process.env.TUYA_CLIENT_SECRET || '0190e1e2a79e411791522ef296e0d73f';
 const TUYA_BASE_URL = process.env.TUYA_BASE_URL || 'https://openapi.tuyaus.com';
 
-const EWELINK_TOKEN = process.env.EWELINK_TOKEN || '8870561bd60dbf863d786a2d8c357700a7c5dde3';
+const EWELINK_APP_ID = process.env.EWELINK_APP_ID || 'BPkj25ucx86JKypcMvbUAh01TuvG4fMt';
+const EWELINK_APP_SECRET = process.env.EWELINK_APP_SECRET || 'mi9ZyipPb1sbQTQIIfnsaR18pAtF7Eec';
+let EWELINK_TOKEN = process.env.EWELINK_TOKEN || 'b8ff84a30c6d02c8ae5b649752c0ddc9cfdc8799';
+let EWELINK_REFRESH_TOKEN = process.env.EWELINK_REFRESH_TOKEN || '7dc0cb8a41b3082bc5f25a5de4ab4f9d40fa8f57';
 const EWELINK_BASE_URL = process.env.EWELINK_BASE_URL || 'https://as-apia.coolkit.cc';
 
 const N8N_FALLBACK_URL = process.env.N8N_WEBHOOK_URL || 'https://n8n.scmc.cmu.ac.th/webhook/smart-home-ai';
@@ -112,7 +115,34 @@ async function tuyaRequest(method, path, body = null, retry = true) {
   return data;
 }
 
-async function ewelinkRequest(method, path, body = null) {
+async function refreshEwelinkToken() {
+  if (!EWELINK_REFRESH_TOKEN) return false;
+  try {
+    const bodyObj = { rt: EWELINK_REFRESH_TOKEN };
+    const bodyStr = JSON.stringify(bodyObj);
+    const sign = crypto.createHmac('sha256', EWELINK_APP_SECRET).update(bodyStr, 'utf8').digest('base64');
+    const nonce = crypto.randomBytes(4).toString('hex');
+    const res = await fetch(EWELINK_BASE_URL + '/v2/user/refresh', {
+      method: 'POST',
+      headers: {
+        'X-CK-Appid': EWELINK_APP_ID,
+        'X-CK-Nonce': nonce,
+        'Authorization': 'Sign ' + sign,
+        'Content-Type': 'application/json; charset=utf-8'
+      },
+      body: bodyStr
+    });
+    const data = await res.json();
+    if (data && data.error === 0 && data.data && data.data.at) {
+      EWELINK_TOKEN = data.data.at;
+      if (data.data.rt) EWELINK_REFRESH_TOKEN = data.data.rt;
+      return true;
+    }
+  } catch (e) {}
+  return false;
+}
+
+async function ewelinkRequest(method, path, body = null, retry = true) {
   const headers = {
     'Authorization': 'Bearer ' + EWELINK_TOKEN,
     'Content-Type': 'application/json'
@@ -122,7 +152,15 @@ async function ewelinkRequest(method, path, body = null) {
     headers,
     body: body ? JSON.stringify(body) : undefined
   });
-  return await res.json();
+  const data = await res.json();
+  // Auto-refresh token if expired (401/402) and retry once
+  if (retry && data && (data.error === 401 || data.error === 402)) {
+    const refreshed = await refreshEwelinkToken();
+    if (refreshed) {
+      return await ewelinkRequest(method, path, body, false);
+    }
+  }
+  return data;
 }
 
 async function controlDevice(deviceKey, state) {
